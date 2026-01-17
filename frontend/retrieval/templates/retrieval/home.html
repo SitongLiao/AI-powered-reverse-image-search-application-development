@@ -1,0 +1,170 @@
+{% extends 'retrieval/base.html' %}
+
+{% block title %}智能以图搜图 - 发现视觉相似之美{% endblock %}
+
+{% block content %}
+<div class="min-h-[80vh] flex flex-col items-center justify-center py-12 px-4">
+
+    <div class="absolute top-0 left-0 w-full h-64 bg-gradient-to-b from-primary/10 to-transparent -z-10"></div>
+
+    <div class="w-full max-w-3xl">
+        <div class="text-center mb-12 animate-fade-in-down">
+            <h1 class="text-4xl md:text-5xl font-black text-gray-900 mb-4 tracking-tight">
+                <span class="bg-clip-text text-transparent bg-gradient-to-r from-primary to-blue-600">
+                    智能以图搜图
+                </span>
+            </h1>
+            <p class="text-lg text-gray-500 font-medium">
+                上传一张图片，深度学习模型将为你从图库中精准匹配最相似的视觉结果
+            </p>
+        </div>
+
+        <div class="bg-white/80 backdrop-blur-xl rounded-3xl shadow-2xl border border-white p-2 md:p-8 transition-all duration-500 hover:shadow-primary/10">
+            <form id="upload-form" method="POST" enctype="multipart/form-data">
+                {% csrf_token %}
+
+                <div id="dropzone"
+                     class="group relative border-2 border-dashed border-gray-200 rounded-2xl p-16 text-center cursor-pointer transition-all duration-300 hover:border-primary hover:bg-primary/5">
+
+                    <input type="file" id="file-input" name="query_image" accept="image/jpeg,image/png,image/jpg" class="hidden">
+
+                    <div id="upload-icon" class="mb-4 transform transition-transform duration-300 group-hover:-translate-y-2">
+                        <div class="mx-auto w-20 h-20 bg-primary/10 rounded-full flex items-center justify-center text-primary">
+                            <i class="bi bi-cloud-arrow-up text-4xl"></i>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <p class="text-xl font-bold text-gray-700">点击或将图片拖拽至此</p>
+                        <p class="text-sm text-gray-400">支持 JPG, PNG 格式 (最大 10MB)</p>
+                    </div>
+                </div>
+
+                <div id="preview-container" class="hidden mt-4 animate-fade-in">
+                    <div class="relative rounded-2xl overflow-hidden shadow-lg bg-gray-100 max-h-80">
+                        <!-- 修复：移除错误的转义符 src=\"\" → src="" -->
+                        <img id="preview-img" src="" alt="预览" class="w-full h-full object-contain mx-auto">
+                        <button type="button" id="remove-img"
+                                class="absolute top-4 right-4 bg-black/50 text-white w-10 h-10 rounded-full hover:bg-danger transition-colors flex items-center justify-center">
+                            <i class="bi bi-x-lg"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <button type="submit" id="submit-btn" disabled
+                        class="w-full mt-8 py-4 bg-primary text-white rounded-xl font-bold text-lg shadow-lg shadow-primary/30 hover:bg-blue-700 hover:-translate-y-1 transition-all disabled:bg-gray-300 disabled:shadow-none disabled:translate-y-0">
+                    <span id="btn-text">开始深度搜索</span>
+                    <i class="bi bi-arrow-right-short ml-2"></i>
+                </button>
+            </form>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mt-16 text-center">
+            <div class="p-4">
+                <div class="text-primary mb-2 text-2xl"><i class="bi bi-lightning-charge"></i></div>
+                <h3 class="font-bold text-gray-800">极速响应</h3>
+                <p class="text-sm text-gray-500">基于 NumPy 优化的向量计算</p>
+            </div>
+            <div class="p-4 border-x border-gray-100">
+                <div class="text-primary mb-2 text-2xl"><i class="bi bi-cpu"></i></div>
+                <h3 class="font-bold text-gray-800">DINOv2 模型</h3>
+                <p class="text-sm text-gray-500">自监督学习视觉特征提取</p>
+            </div>
+            <div class="p-4">
+                <div class="text-primary mb-2 text-2xl"><i class="bi bi-shield-check"></i></div>
+                <h3 class="font-bold text-gray-800">结果精准</h3>
+                <p class="text-sm text-gray-500">欧氏距离度量语义相似度度性</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    @keyframes fade-in-down {
+        0% { opacity: 0; transform: translateY(-20px); }
+        100% { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fade-in { /* 修复：补充缺失的fade-in动画 */
+        0% { opacity: 0; }
+        100% { opacity: 1; }
+    }
+    .animate-fade-in-down { animation: fade-in-down 0.8s ease-out; }
+    .animate-fade-in { animation: fade-in 0.5s ease-in; }
+</style>
+
+<script>
+    const dropzone = document.getElementById('dropzone');
+    const fileInput = document.getElementById('file-input');
+    const previewContainer = document.getElementById('preview-container');
+    const previewImg = document.getElementById('preview-img');
+    const submitBtn = document.getElementById('submit-btn');
+    const removeImg = document.getElementById('remove-img');
+    const uploadForm = document.getElementById('upload-form');
+
+    // 点击上传
+    dropzone.addEventListener('click', () => fileInput.click());
+
+    // 文件变化处理（点击上传）
+    fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) handleFile(e.target.files[0]);
+    });
+
+    // 拖拽处理
+    ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(name => {
+        dropzone.addEventListener(name, e => {
+            e.preventDefault();
+            e.stopPropagation();
+        });
+    });
+
+    dropzone.addEventListener('dragover', () => dropzone.classList.add('border-primary', 'bg-primary/5'));
+    dropzone.addEventListener('dragleave', () => dropzone.classList.remove('border-primary', 'bg-primary/5'));
+    dropzone.addEventListener('drop', (e) => {
+        dropzone.classList.remove('border-primary', 'bg-primary/5');
+        const file = e.dataTransfer.files[0];
+        if (file) {
+            // 关键修复：将拖拽的文件直接赋值给fileInput（表单提交时会携带）
+            fileInput.files = e.dataTransfer.files;
+            handleFile(file);
+        }
+    });
+
+    function handleFile(file) {
+        if (!file.type.startsWith('image/')) {
+            alert('请上传图片文件！');
+            return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            previewImg.src = e.target.result;
+            previewContainer.classList.remove('hidden');
+            dropzone.classList.add('hidden');
+            submitBtn.disabled = false;
+        };
+        reader.readAsDataURL(file);
+    }
+
+    // 移除图片
+    removeImg.addEventListener('click', (e) => {
+        e.stopPropagation();
+        fileInput.value = '';
+        previewContainer.classList.add('hidden');
+        dropzone.classList.remove('hidden');
+        submitBtn.disabled = true;
+        previewImg.src = '';
+    });
+
+    // 提交表单（确保文件被正确携带）
+    uploadForm.addEventListener('submit', (e) => {
+        // 强制检查fileInput是否有文件（修复拖拽后的文件绑定）
+        if (!fileInput.files || !fileInput.files.length) {
+            e.preventDefault();
+            alert('请先选择要上传的图片！');
+            return;
+        }
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<span id="btn-text">正在提取特征并检索...</span><<i class="bi bi-arrow-right-short ml-2"></</i>';
+    });
+</script>
+{% endblock %}

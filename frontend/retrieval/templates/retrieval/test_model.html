@@ -1,0 +1,40 @@
+{% extends 'retrieval/base.html' %}
+
+{% block title %}系统测试 - 以图搜图{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-6">
+        <div class="card p-6">
+            <h2 class="fw-bold text-primary mb-4">
+                <<i class="bi bi-gear me-2"></</i>系统状态
+            </h2>
+
+            <div class="list-group list-group-flush mb-4">
+                <div class="list-group-item d-flex justify-content-between align-items-center">
+                    <span>模型加载状态</span>
+                    <span class="fw-bold {% if '✅' in status %}text-success{% else %}text-danger{% endif %}">
+                        {{ status }}
+                    </span>
+                </div>
+                <div class="list-group-item d-flex justify-content-between align-items-center">
+                    <span>图库特征维度</span>
+                    <span class="fw-bold text-primary">{{ gallery_feats_info }}</span>
+                </div>
+                <div class="list-group-item d-flex justify-content-between align-items-center">
+                    <span>图库图片数量</span>
+                    <span class="fw-bold text-primary">{{ gallery_count }} 张</span>
+                </div>
+                <div class="list-group-item d-flex justify-content-between align-items-center">
+                    <span>媒体文件目录</span>
+                    <span class="text-muted small">{{ MEDIA_ROOT }}</span>
+                </div>
+            </div>
+
+            <a href="{% url 'home' %}" class="btn btn-primary w-100">
+                <<i class="bi bi-arrow-left me-1"></</i>返回首页
+            </a>
+        </div>
+    </div>
+</div>
+{% endblock %}
